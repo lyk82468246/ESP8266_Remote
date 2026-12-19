@@ -17,6 +17,8 @@
 \usepackage{xurl}
 \usepackage{needspace}
 \usepackage{etoolbox}
+\usepackage[section]{placeins}
+\usepackage{float}
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, calc}
 \usepackage{hyperref}
@@ -306,7 +308,7 @@ A0 & ADC & \code{sensor.pot} / \code{raw, voltage} & 调光旋钮电位器 & 3.3
 \subsection{WiFi Control Protocol v1 接口与能力清单}
 上下位机通过 HTTP/1.1 与 UTF-8 JSON 通信（\texttt{protocolVersion = 1}，响应头固定 \texttt{Cache-Control: no-store}），核心接口见表~\ref{tab:api-endpoints}。协议规定单设备最多 8 项资源，请求体上限 1024\,B，响应体上限 16\,KiB（当前固件限制为 4\,KiB）。
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{WiFi Control Protocol v1 核心接口}
 \label{tab:api-endpoints}
@@ -536,10 +538,46 @@ when {
 \end{tabular}
 \end{table}
 
+\vspace{-4pt}
 \subsection{联调问题修复与实机验收}
 联调过程中主要排查并解决了三个问题：（1）\textbf{v0.3.1 PWM 小数格式兼容}：Android 使用 \code{Double} 将 \code{50} 序列化为 \code{50.0}，调整下位机校验逻辑后可正常识别整数等值表示；（2）\textbf{v1.1.2 轮询闪烁与点击丢失}：将定时刷新改为静默模式、固定提示区高度，并加入 \code{Mutex} 单槽排队；（3）\textbf{v0.9.0 中断改造与 IRAM 检查}：将微波输入改为 \code{IRAM_ATTR} 中断入队，并核查 \code{.text1} 段为 29,025\,B，位于 ESP8266 IRAM 容量范围内。
 
 实机验收按四步完成：（1）手机开启 \code{SmartLife} 热点，App 通过 mDNS 发现 ESP8266 并动态生成 7 项外设卡片；（2）触发微波雷达，验证玄关灯自动点亮、手机临时覆盖及 \code{offDelayMs} 更新；（3）旋转电位器，验证红、绿调光灯以 20\,Hz 同步变化，开启 \code{led.red} 并将客厅亮度设为 80\% 后继续转动旋钮，确认红、绿两路互不干扰；（4）在 App 模拟模式中新增“床头灯”验证动态界面生成，并模拟响应丢失验证状态重新同步。
+
+图~\ref{fig:app-ui} 为连接实机控制器 \code{esp8266-f157d8}（\code{192.168.39.118:80}，固件 \code{0.9.0}）时的运行截图：清单正确解析出 7 项外设与 5 项可控属性；\code{pwm.red} 以 \code{50.0} 传递目标占空比；电位器 512\,ADC 对应估算电压 1.65000\,V，与公式~(1) 一致；微波感应开关在完整触发周期后测得延时关闭时间为 1250\,ms。
+
+\begin{figure}[p]
+\centering
+\setlength{\fboxsep}{0pt}
+\setlength{\fboxrule}{0.4pt}
+\begin{minipage}[t]{0.47\textwidth}
+    \centering
+    \fcolorbox{CodeBorder}{white}{\includegraphics[width=4.4cm]{app4.jpg}}\\[3pt]
+    {\footnotesize (a) 连接配置面板（系统路由与手动 IP）}
+\end{minipage}
+\hspace{0.03\textwidth}
+\begin{minipage}[t]{0.47\textwidth}
+    \centering
+    \fcolorbox{CodeBorder}{white}{\includegraphics[width=4.4cm]{app3.jpg}}\\[3pt]
+    {\footnotesize (b) 设备发现与清单摘要（7 项外设 / 5 项可控）}
+\end{minipage}
+
+\vspace{0.55cm}
+
+\begin{minipage}[t]{0.47\textwidth}
+    \centering
+    \fcolorbox{CodeBorder}{white}{\includegraphics[width=4.4cm]{app2.jpg}}\\[3pt]
+    {\footnotesize (c) 开关与调光控制（\code{pwm.red} 输入 \code{50.0}）}
+\end{minipage}
+\hspace{0.03\textwidth}
+\begin{minipage}[t]{0.47\textwidth}
+    \centering
+    \fcolorbox{CodeBorder}{white}{\includegraphics[width=4.4cm]{app1.jpg}}\\[3pt]
+    {\footnotesize (d) 传感器读数（512\,ADC / 1.65000\,V，1250\,ms）}
+\end{minipage}
+\caption{Android 客户端实机联调界面截图（从上至下滚动截取）}
+\label{fig:app-ui}
+\end{figure}
 
 % ==================== 第 7 章 ====================
 \clearpage
